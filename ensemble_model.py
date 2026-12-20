@@ -22,16 +22,22 @@ class EnsembleAnomalyDetector:
     """Hybrid detector combining Autoencoder and Isolation Forest."""
 
     def __init__(self, autoencoder_weight=None, isolation_forest_weight=None):
-        self.autoencoder_weight = autoencoder_weight or config.ENSEMBLE_PARAMS['autoencoder_weight']
-        self.isolation_forest_weight = isolation_forest_weight or config.ENSEMBLE_PARAMS['isolation_forest_weight']
+        defaults = config.ENSEMBLE_PARAMS
+        if autoencoder_weight is None:
+            autoencoder_weight = defaults['autoencoder_weight']
+        if isolation_forest_weight is None:
+            isolation_forest_weight = defaults['isolation_forest_weight']
+        weights = (autoencoder_weight, isolation_forest_weight)
+        if not all(np.isfinite(w) and w >= 0 for w in weights):
+            raise ValueError("Model weights must be finite and non-negative")
+        total = sum(weights)
+        if not np.isfinite(total) or total <= 0:
+            raise ValueError("Weight sum must be positive and finite")
+        self.autoencoder_weight = autoencoder_weight / total
+        self.isolation_forest_weight = isolation_forest_weight / total
         self.autoencoder = None
         self.isolation_forest = None
         self.threshold = None
-
-        # Normalize weights
-        total = self.autoencoder_weight + self.isolation_forest_weight
-        self.autoencoder_weight /= total
-        self.isolation_forest_weight /= total
 
     def train(self, X_train, y_train, normal_class, X_val=None):
         """Train both models and set thresholds."""
